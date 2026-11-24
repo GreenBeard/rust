@@ -903,16 +903,9 @@ impl<'body, 'a, 'tcx> VnState<'body, 'a, 'tcx> {
                         //    );
                         //    return CoffinStepResult::Project((projection_ty, deref));
                         //}
-                    } else {
+                    } else if projection_ty.ty.is_unsafe_cell() {
                         return CoffinStepResult::NoProject;
                     }
-                    /*
-                    else if projection_ty.ty.is_unsafe_cell() {
-                        return CoffinStepResult::NoProject;
-                    } else {
-                        ProjectionElem::Deref
-                    }
-                    */
                 } else {
                     return CoffinStepResult::NoProject;
                 }
@@ -996,7 +989,10 @@ impl<'body, 'a, 'tcx> VnState<'body, 'a, 'tcx> {
         input.projection.push(proj);
         input.projected_type = projection_ty;
         input.assert_valid();
-        if input.projection[0] == ProjectionElem::Deref && self.ty_may_have_ref(projection_ty.ty) {
+        if input.projection[0] == ProjectionElem::Deref
+            && (self.ty_may_have_ref(projection_ty.ty)
+                || !projection_ty.ty.is_freeze(self.tcx, self.typing_env()))
+        {
             CoffinStepResult::Descend
         } else {
             let value = self.insert(
